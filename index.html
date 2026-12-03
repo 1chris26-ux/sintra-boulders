@@ -4442,6 +4442,7 @@ let lastZoomedArea = null;
         updateMapLabels();
         updateBoulderPlainLabels();
         renderSectorZones();
+        updateZoomLayerVisibility();
       });
       map.on("moveend", updateBoulderPlainLabels);
 

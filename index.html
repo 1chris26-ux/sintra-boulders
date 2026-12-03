@@ -4698,7 +4698,7 @@ let lastZoomedArea = null;
             const gMatch = gradeMatchesFilter(p.grade, gradeVal);
             const sMatch = !searchVal || p.name.toLowerCase().includes(searchVal);
             const isHighlighted = (gradeVal !== "ALL" || searchVal !== "") && gMatch && sMatch;
-            const desc = p.desc ? `<div class="problem-item-desc">${escapeHtml(p.desc)}</div>` : "";
+            const rDesc = window.__getRouteDesc ? window.__getRouteDesc(p) : (p.desc || ""); const desc = rDesc ? `<div class="problem-item-desc">${escapeHtml(rDesc)}</div>` : "";
             const seen = new Set(), sts = [];
             pTopos.forEach(l => Array.isArray(l) && l.forEach(t => t && t.probIdx === idx && Array.isArray(t.stamps) && t.stamps.forEach(st => { const k = getStampKind(st)+":"+getStampDisplayLabel(st); if (!seen.has(k)) { seen.add(k); sts.push(st); } })));
             const stHtml = sts.map(st => { const k = getStampKind(st), bg = k==="sit"?"#fef3c7;color:#92400e;border:1px solid #f59e0b":(k==="stand"?"#e0f2fe;color:#075985;border:1px solid #38bdf8":"#f1f5f9;color:#334155;border:1px solid #cbd5e1"); return `<span style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:${bg};">${getStampSmallIconSvg(k)}<span>${escapeHtml(getStampDisplayLabel(st))}</span></span>`; }).join("");
@@ -4792,7 +4792,7 @@ let lastZoomedArea = null;
           .map(p => {
             const isMatch = !matchedChecked && p.name && p.name !== "?" && p.name.trim() === (boulder.name || "").trim();
             if (isMatch) matchedChecked = true;
-            return buildProblemEditCard(p.name, p.grade, p.desc, isMatch);
+            return buildProblemEditCard(p.name, p.grade, (window.__getRouteDesc ? window.__getRouteDesc(p) : p.desc), isMatch);
           })
           .join("");
 

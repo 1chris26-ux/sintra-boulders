@@ -4035,7 +4035,7 @@ parking,Tapada,"Prison, Fortaleza & Terraço",Tapada P2 (Rua Minarvela),,,38.778
         maxZoom: 22,
         preferCanvas: true,
         markerZoomAnimation: false,
-        zoomControl: true
+        zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, wheelDebounceTime: 40, inertia: true, inertiaDeceleration: 2400, tapTolerance: 15, zoomControl: true
       });
 
       const openTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
@@ -4202,9 +4202,45 @@ parking,Tapada,"Prison, Fortaleza & Terraço",Tapada P2 (Rua Minarvela),,,38.778
         statsModal.classList.add("open");
       }
 
-      let lastZoomedArea = null;
+      const SUPER_REGIONS = [
+  { name: "Sintra & Lisbon Coast", areas: new Set(["Malveira","Cabo da Roca","Pedra Amarela","Peninha","Capuchos","Cascais","Monte Rodel","Vale das Acácias","Altos Picos","Albarrasintra","São Pedro","Tapada"]), fallback: [38.768, -9.435] },
+  { name: "Ericeira & Coast", areas: new Set(["Coast","Ericeira","Assafora","Ribeira d'Ilhas","São Lourenço","Coxos"]), fallback: [38.965, -9.418] },
+  { name: "Northern Portugal", areas: new Set(["Penha","Penoita","Serra da Freita","Guimarães","Viseu","Arouca"]), fallback: [41.05, -8.22] }
+];
+function getSuperRegionForArea(a) {
+  a = String(a || "").trim();
+  for (const r of SUPER_REGIONS) if (r.areas.has(a)) return r.name;
+  if (/ericeira|assafora|samarra|coast/i.test(a)) return "Ericeira & Coast";
+  if (/penha|penoita|freita|norte|north|ger[eê]s|porto|braga|viseu/i.test(a)) return "Northern Portugal";
+  return "Sintra & Lisbon Coast";
+}
+function updateZoomLayerVisibility() {
+  const showAll = document.getElementById("allBouldersToggle")?.checked;
+  const hide = !showAll && map.getZoom() < 11.5;
+  if (hide) {
+    if (map.hasLayer(parkingLayerGroup)) map.removeLayer(parkingLayerGroup);
+    if (map.hasLayer(boulderLayerGroup)) map.removeLayer(boulderLayerGroup);
+  } else {
+    if (!map.hasLayer(parkingLayerGroup)) map.addLayer(parkingLayerGroup);
+    if (!map.hasLayer(boulderLayerGroup)) map.addLayer(boulderLayerGroup);
+  }
+}
+let lastZoomedArea = null;
       function updateMapLabels() {
         const zoom = map.getZoom();
+        updateZoomLayerVisibility();
+        if (zoom < 11.5) {
+          SUPER_REGIONS.forEach(reg => {
+            const regB = boulders.filter(b => getSuperRegionForArea(b.area) === reg.name && b.lat != null && b.lon != null);
+            const avgLat = regB.length ? regB.reduce((s, b) => s + b.lat, 0) / regB.length : reg.fallback[0];
+            const avgLon = regB.length ? regB.reduce((s, b) => s + b.lon, 0) / regB.length : reg.fallback[1];
+            const icon = L.divIcon({ className: "", html: `<div class="map-pill-wrap"><div class="area-pill-badge" style="font-size:13px;padding:7px 14px;border-width:2.5px;">🌍 ${escapeHtml(reg.name)} <span class="area-pill-count">${regB.length}</span></div></div>`, iconSize: [0, 0] });
+            const m = L.marker([avgLat, avgLon], { icon, interactive: true, zIndexOffset: 800 });
+            m.on("click", () => regB.length ? map.fitBounds(L.latLngBounds(regB.map(b => [b.lat, b.lon])), { padding: L.point(50, 50), maxZoom: 12.5 }) : map.setView(reg.fallback, 12));
+            m.addTo(areaLabelsLayerGroup);
+          });
+          return;
+        }
         if (zoom <= 11) lastZoomedArea = null;
         areaLabelsLayerGroup.clearLayers();
         sectorLabelsLayerGroup.clearLayers();
@@ -7200,11 +7236,11 @@ parking,Tapada,"Prison, Fortaleza & Terraço",Tapada P2 (Rua Minarvela),,,38.778
       topos: Object.fromEntries(customToposMap.entries())
     };
   };
-  window.__setSintraPhotoUrl = function(key, idx, url) {
+  window.__setSintraPhotoUrl = async function(key, idx, url) {
     const arr = customPhotosMap.get(key);
     if (Array.isArray(arr) && arr[idx]) {
       arr[idx] = url;
-      customPhotosMap.set(key, arr);
+      await saveBoulderPhoto(key, arr);
     }
   };
   const downloadBackupBtn = document.getElementById("downloadBackupBtn");
@@ -7828,7 +7864,7 @@ parking,Tapada,"Prison, Fortaleza & Terraço",Tapada P2 (Rua Minarvela),,,38.778
   async function uploadDataUrlPhoto(key, idx, dataUrl, token) {
     const rawB64 = await normalizeToJpegB64(dataUrl);
     if (!rawB64) throw new Error("Empty image data");
-    const hash = Math.abs(rawB64.slice(0, 120).split("").reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)).toString(16);
+    const hash = Math.abs((rawB64.slice(-240) + "_" + rawB64.length + "_" + idx).split("").reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0)).toString(16);
     const filePath = `Boulder_Images/field_${slugify(key)}_${idx}_${hash}.jpg`;
     let sha = null;
     try { sha = (await ghApi(`contents/${filePath}`, "GET", token)).sha; } catch (e) {}
@@ -7876,7 +7912,7 @@ parking,Tapada,"Prison, Fortaleza & Terraço",Tapada P2 (Rua Minarvela),,,38.778
             updateStatusUI(`📤 Uploading photo ${i + 1}...`, "#38bdf8");
             const savedPath = await uploadDataUrlPhoto(k, i, item, token);
             arr[i] = savedPath;
-            if (window.__setSintraPhotoUrl) window.__setSintraPhotoUrl(k, i, savedPath);
+            if (window.__setSintraPhotoUrl) await window.__setSintraPhotoUrl(k, i, savedPath);
           }
         }
       }
@@ -7888,9 +7924,8 @@ parking,Tapada,"Prison, Fortaleza & Terraço",Tapada P2 (Rua Minarvela),,,38.778
       const idxEntry = (treeData.tree || []).find(t => t.path === "index.html");
       if (!idxEntry) throw new Error("index.html not found in repo");
 
-      const pageRes = await fetch("./index.html?nocache=" + Date.now(), { cache: "no-store" });
-      if (!pageRes.ok) throw new Error("Local fetch " + pageRes.status);
-      let remoteHtml = await pageRes.text();
+      const blobData = await ghApi("git/blobs/" + idxEntry.sha, "GET", token);
+      let remoteHtml = b64ToUtf8(blobData.content);
 
       let remoteState = {};
       const m = remoteHtml.match(/<script id="baked-state-json"[^>]*>([\s\S]*?)<\/script>/);

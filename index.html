@@ -2033,16 +2033,25 @@
           <label style="display:inline-flex;align-items:center;gap:6px;margin-left:12px;cursor:pointer;">
             <input type="checkbox" id="allBouldersToggle"> Show All Boulders
           </label>
-          <div class="btn-group">
-            <button class="btn" id="importKmlBtn" title="Load Coast.kml or any KML file">Import KML</button>
-            <button class="btn" id="importJsonBtn" type="button" title="Import JSON data">Import JSON</button>
-            <input type="file" id="kmlFileInput" accept=".kml,.xml" style="display:none">
-            <button class="btn" id="fitBtn" title="Zoom to visible markers">Fit Map</button>
-            <button class="btn btn-primary" id="resetBtn">Reset</button>
+          <input type="file" id="kmlFileInput" accept=".kml,.xml" style="display:none">
+          <div style="display:flex;gap:5px;position:relative;">
+            <button class="btn btn-primary" id="addMenuBtn" type="button" style="padding:4px 9px;font-size:11px;">+ Add ▾</button>
+            <button class="btn" id="optMenuBtn" type="button" style="padding:4px 9px;font-size:11px;">⚙️ Options ▾</button>
+            <div id="addMenuPop" style="display:none;position:absolute;right:0;top:28px;z-index:2500;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.2);min-width:145px;overflow:hidden;">
+              <button type="button" id="addBoulderBtn" style="width:100%;text-align:left;padding:8px 11px;border:none;background:#fff;font-size:12px;font-weight:700;cursor:pointer;">🪨 Add Boulder</button>
+              <button type="button" id="addParkingBtn" style="width:100%;text-align:left;padding:8px 11px;border:none;border-top:1px solid #f1f5f9;background:#fff;font-size:12px;font-weight:700;color:#1d4ed8;cursor:pointer;">🅿️ Add Parking</button>
+            </div>
+            <div id="optMenuPop" style="display:none;position:absolute;right:0;top:28px;z-index:2500;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.2);min-width:175px;overflow:hidden;">
+              <button type="button" id="fitBtn" style="width:100%;text-align:left;padding:7px 11px;border:none;background:#fff;font-size:12px;font-weight:600;cursor:pointer;">🗺️ Fit Map</button>
+              <button type="button" id="resetBtn" style="width:100%;text-align:left;padding:7px 11px;border:none;border-top:1px solid #f1f5f9;background:#fff;font-size:12px;font-weight:600;cursor:pointer;">🔄 Reset Filters</button>
+              <button type="button" id="undoDelOptBtn" style="width:100%;text-align:left;padding:7px 11px;border:none;border-top:1px solid #f1f5f9;background:#fff;font-size:12px;font-weight:700;color:#b45309;cursor:pointer;">↩️ Undo Last Delete</button>
+              <button type="button" id="importKmlBtn" style="width:100%;text-align:left;padding:7px 11px;border:none;border-top:1px solid #f1f5f9;background:#fff;font-size:12px;font-weight:600;cursor:pointer;">📥 Import KML</button>
+              <button type="button" id="importJsonBtn" style="width:100%;text-align:left;padding:7px 11px;border:none;border-top:1px solid #f1f5f9;background:#fff;font-size:12px;font-weight:600;cursor:pointer;">📥 Import JSON</button>
+              <button type="button" id="downloadBackupBtn" style="width:100%;text-align:left;padding:7px 11px;border:none;border-top:1px solid #f1f5f9;background:#fff;font-size:12px;font-weight:700;color:#0f172a;cursor:pointer;">💾 Download Backup HTML</button>
+            </div>
           </div>
         </div>
-        <div class="sidebar-extra-actions">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button class="btn-add-boulder" id="addBoulderBtn" type="button">+ Boulder</button><button class="btn-add-boulder" id="addParkingBtn" type="button" style="background:#1d4ed8;border-color:#1e40af;">+ Parking</button></div>
+        <div class="sidebar-extra-actions" style="display:block;">
           <div id="ghSyncBox" style="margin-bottom:8px;padding:8px 10px;background:#0f172a;color:#f8fafc;border-radius:8px;border:1px solid #334155;font-size:12px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
               <span id="ghSyncStatus" style="font-weight:700;color:#94a3b8;">⚪ GitHub Sync: No token</span>
@@ -2056,8 +2065,8 @@
               <button type="button" id="ghSaveTokenBtn" style="width:100%;padding:5px 8px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">Save Token on This Device</button>
             </div>
           </div>
-          <button class="btn-backup-html" id="downloadBackupBtn" type="button" title="Save all edits, new boulders, photos &amp; vector lines into a self-contained HTML">Download Backup HTML</button>
         </div>
+      <div id="undoToast" style="display:none;position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:3500;background:#0f172a;color:#fff;border:1.5px solid #fbbf24;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.45);align-items:center;gap:10px;"><span id="undoToastText">Deleted</span><button type="button" id="undoToastBtn" style="background:#fbbf24;color:#0f172a;border:none;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;">↩️ Undo</button></div>
         <div class="kml-status" id="kmlStatus"></div>
       </div>
 
@@ -5431,28 +5440,77 @@ let lastZoomedArea = null;
 
       sidebarCloseBtn.addEventListener("click", collapseSidebar);
 
-      // Delete Boulder
+      // Undoable Delete Boulder
+      const deletedUndoStack = [];
+      let undoToastTimer = null;
+
+      function showUndoToast(label) {
+        const t = document.getElementById("undoToast");
+        const tx = document.getElementById("undoToastText");
+        if (!t || !tx) return;
+        tx.textContent = label;
+        t.style.display = "flex";
+        if (undoToastTimer) clearTimeout(undoToastTimer);
+        undoToastTimer = setTimeout(() => { t.style.display = "none"; }, 12000);
+      }
+
+      async function undoLastDelete() {
+        const entry = deletedUndoStack.pop();
+        if (!entry) return alert("Nothing to undo.");
+        savedStore.deleted = savedStore.deleted.filter(k => k !== entry.boulder.baseKey);
+        if (entry.savedEdit) savedStore.edits[entry.boulder.baseKey] = entry.savedEdit;
+        if (entry.savedCreated) savedStore.created.push(entry.savedCreated);
+        persistSavedStore();
+        boulderMap.set(entry.boulder.baseKey, entry.boulder);
+        if (entry.photos) await saveBoulderPhoto(entry.mediaKey, entry.photos);
+        if (entry.topos) await saveBoulderTopos(entry.mediaKey, entry.topos);
+        const t = document.getElementById("undoToast");
+        if (t) t.style.display = "none";
+        refreshCollections();
+        populateDropdowns();
+        render();
+        const m = currentMarkerByKey.get(entry.boulder.baseKey);
+        if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 17)); m.openPopup(); }
+      }
+
       async function deleteBoulder(boulder) {
         if (!boulder) return;
-        const confirmDelete = window.confirm(`Permanently delete "${boulder.name}" from map, list, and backups?`);
-        if (!confirmDelete) return;
+        if (!window.confirm(`Delete "${boulder.name}"? (You can undo this right after)`)) return;
+        const mediaKey = `${boulder.sector}||${boulder.name}`;
+        deletedUndoStack.push({
+          boulder: Object.assign({}, boulder, { problems: boulder.problems.map(x => Object.assign({}, x)) }),
+          mediaKey,
+          savedEdit: savedStore.edits[boulder.baseKey] ? JSON.parse(JSON.stringify(savedStore.edits[boulder.baseKey])) : null,
+          savedCreated: savedStore.created.find(c => c && (c.baseKey === boulder.baseKey || c.id === boulder.baseKey)) || null,
+          photos: customPhotosMap.has(mediaKey) ? JSON.parse(JSON.stringify(customPhotosMap.get(mediaKey))) : null,
+          topos: customToposMap.has(mediaKey) ? JSON.parse(JSON.stringify(customToposMap.get(mediaKey))) : null
+        });
 
         boulderMap.delete(boulder.baseKey);
-        if (!savedStore.deleted.includes(boulder.baseKey)) {
-          savedStore.deleted.push(boulder.baseKey);
-        }
+        if (!savedStore.deleted.includes(boulder.baseKey)) savedStore.deleted.push(boulder.baseKey);
         delete savedStore.edits[boulder.baseKey];
         savedStore.created = savedStore.created.filter(c => c && (c.baseKey !== boulder.baseKey && c.id !== boulder.baseKey));
 
         persistSavedStore();
-        await deleteBoulderPhoto(`${boulder.sector}||${boulder.name}`);
-        customToposMap.delete(`${boulder.sector}||${boulder.name}`);
+        await deleteBoulderPhoto(mediaKey);
+        customToposMap.delete(mediaKey);
 
         map.closePopup();
         refreshCollections();
         populateDropdowns();
         render();
+        showUndoToast(`Deleted "${boulder.name}"`);
       }
+
+      const addMenuBtn = document.getElementById("addMenuBtn");
+      const addMenuPop = document.getElementById("addMenuPop");
+      const optMenuBtn = document.getElementById("optMenuBtn");
+      const optMenuPop = document.getElementById("optMenuPop");
+      if (addMenuBtn && addMenuPop) addMenuBtn.onclick = e => { e.stopPropagation(); optMenuPop.style.display = "none"; addMenuPop.style.display = addMenuPop.style.display === "none" ? "block" : "none"; };
+      if (optMenuBtn && optMenuPop) optMenuBtn.onclick = e => { e.stopPropagation(); addMenuPop.style.display = "none"; optMenuPop.style.display = optMenuPop.style.display === "none" ? "block" : "none"; };
+      document.addEventListener("click", () => { if (addMenuPop) addMenuPop.style.display = "none"; if (optMenuPop) optMenuPop.style.display = "none"; });
+      document.getElementById("undoToastBtn")?.addEventListener("click", undoLastDelete);
+      document.getElementById("undoDelOptBtn")?.addEventListener("click", undoLastDelete);
 
       // Shared Draggable Pin Mode (used by both "Pick on Map" & "Move Pin")
       const movePinBanner = document.getElementById("movePinBanner");

@@ -4232,7 +4232,7 @@ function getSuperRegionForArea(a) {
 }
 function updateZoomLayerVisibility() {
   const showAll = document.getElementById("allBouldersToggle")?.checked;
-  const hide = !showAll && map.getZoom() < 11.5;
+  const hide = !showAll && map.getZoom() < 9.75;
   if (hide) {
     if (map.hasLayer(parkingLayerGroup)) map.removeLayer(parkingLayerGroup);
     if (map.hasLayer(boulderLayerGroup)) map.removeLayer(boulderLayerGroup);
@@ -4246,7 +4246,7 @@ let lastZoomedArea = null;
         const zoom = map.getZoom();
         updateZoomLayerVisibility();
         areaLabelsLayerGroup.clearLayers(); sectorLabelsLayerGroup.clearLayers();
-        if (zoom < 11.5) {
+        if (zoom < 9.75) {
           SUPER_REGIONS.forEach(reg => {
             const regB = boulders.filter(b => (b.lat > 39.8 ? "Northern Portugal" : getSuperRegionForArea(b.area)) === reg.name && b.lat != null && b.lon != null);
             const avgLat = regB.length ? regB.reduce((s, b) => s + b.lat, 0) / regB.length : reg.fallback[0];

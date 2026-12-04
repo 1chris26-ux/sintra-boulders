@@ -4252,7 +4252,7 @@ let lastZoomedArea = null;
             const avgLon = regB.length ? regB.reduce((s, b) => s + b.lon, 0) / regB.length : reg.fallback[1];
             const icon = L.divIcon({ className: "", html: `<div class="map-pill-wrap"><div class="area-pill-badge" style="font-size:13px;padding:7px 14px;border-width:2.5px;">🌍 ${escapeHtml(reg.name)} <span class="area-pill-count">${regB.length}</span></div></div>`, iconSize: [0, 0] });
             const m = L.marker([avgLat, avgLon], { icon, interactive: true, zIndexOffset: 800 });
-            m.on("click", () => { if (regB.length) { map.fitBounds(L.latLngBounds(regB.map(b => [b.lat, b.lon])), { padding: L.point(40, 40), maxZoom: 12.5 }); if (map.getZoom() < 10.25) map.setZoom(10.25); } else map.setView(reg.fallback, 11); });
+            m.on("click", () => { if (regB.length) { const bnd = L.latLngBounds(regB.map(b => [b.lat, b.lon])); map.setView(bnd.getCenter(), Math.min(12.5, Math.max(map.getBoundsZoom(bnd, false, L.point(40, 40)), 10.25))); } else map.setView(reg.fallback, 11); });
             m.addTo(areaLabelsLayerGroup);
           });
           return;

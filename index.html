@@ -4232,28 +4232,27 @@ function getSuperRegionForArea(a) {
 }
 function updateZoomLayerVisibility() {
   const showAll = document.getElementById("allBouldersToggle")?.checked;
-  const hide = !showAll && map.getZoom() < 9.75;
-  if (hide) {
+  const z = map.getZoom();
+  if (!showAll && z < 11.5) {
     if (map.hasLayer(parkingLayerGroup)) map.removeLayer(parkingLayerGroup);
+  } else if (!map.hasLayer(parkingLayerGroup)) map.addLayer(parkingLayerGroup);
+  if (!showAll && z < 10) {
     if (map.hasLayer(boulderLayerGroup)) map.removeLayer(boulderLayerGroup);
-  } else {
-    if (!map.hasLayer(parkingLayerGroup)) map.addLayer(parkingLayerGroup);
-    if (!map.hasLayer(boulderLayerGroup)) map.addLayer(boulderLayerGroup);
-  }
+  } else if (!map.hasLayer(boulderLayerGroup)) map.addLayer(boulderLayerGroup);
 }
 let lastZoomedArea = null;
       function updateMapLabels() {
         const zoom = map.getZoom();
         updateZoomLayerVisibility();
         areaLabelsLayerGroup.clearLayers(); sectorLabelsLayerGroup.clearLayers();
-        if (zoom < 9.75) {
+        if (zoom < 10) {
           SUPER_REGIONS.forEach(reg => {
             const regB = boulders.filter(b => (b.lat > 39.8 ? "Northern Portugal" : getSuperRegionForArea(b.area)) === reg.name && b.lat != null && b.lon != null);
             const avgLat = regB.length ? regB.reduce((s, b) => s + b.lat, 0) / regB.length : reg.fallback[0];
             const avgLon = regB.length ? regB.reduce((s, b) => s + b.lon, 0) / regB.length : reg.fallback[1];
             const icon = L.divIcon({ className: "", html: `<div class="map-pill-wrap"><div class="area-pill-badge" style="font-size:13px;padding:7px 14px;border-width:2.5px;">🌍 ${escapeHtml(reg.name)} <span class="area-pill-count">${regB.length}</span></div></div>`, iconSize: [0, 0] });
             const m = L.marker([avgLat, avgLon], { icon, interactive: true, zIndexOffset: 800 });
-            m.on("click", () => regB.length ? map.fitBounds(L.latLngBounds(regB.map(b => [b.lat, b.lon])), { padding: L.point(50, 50), maxZoom: 12.5 }) : map.setView(reg.fallback, 12));
+            m.on("click", () => { if (regB.length) { map.fitBounds(L.latLngBounds(regB.map(b => [b.lat, b.lon])), { padding: L.point(40, 40), maxZoom: 12.5 }); if (map.getZoom() < 10.25) map.setZoom(10.25); } else map.setView(reg.fallback, 11); });
             m.addTo(areaLabelsLayerGroup);
           });
           return;

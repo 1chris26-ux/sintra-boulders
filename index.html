@@ -1991,6 +1991,7 @@
       </div>
 
       <div class="filters">
+        <div class="field" style="margin-bottom:6px;"><label for="regionFilter">Region</label><select id="regionFilter"><option value="ALL">All Regions</option><option value="Sintra & Lisbon Coast">Sintra & Lisbon Coast</option><option value="Ericeira & Coast">Ericeira & Coast</option><option value="Northern Portugal">Northern Portugal</option></select></div>
         <div class="filter-row">
           <div class="field">
             <label for="areaFilter">Area</label>
@@ -3627,6 +3628,7 @@ window.SECTOR_GUIDE_INFO = {"FHM & Grande Canhão": "Walk: 12 min from P1 | Styl
         });
       }
 
+      const regionSelect = document.getElementById("regionFilter");
       const areaSelect = document.getElementById("areaFilter");
       const sectorSelect = document.getElementById("sectorFilter");
       const exactGradeGroup = document.getElementById("exactGradeGroup");
@@ -3643,7 +3645,8 @@ window.SECTOR_GUIDE_INFO = {"FHM & Grande Canhão": "Walk: 12 min from P1 | Styl
           opt.textContent = a;
           areaSelect.appendChild(opt);
         });
-        Array.from(areasSet).forEach(a => {
+        const rSel = regionSelect ? regionSelect.value : "ALL";
+        Array.from(areasSet).sort().filter(a => rSel === "ALL" || getSuperRegionForArea(a) === rSel).forEach(a => {
           if (!["Malveira", "Cabo da Roca", "Coast"].includes(a)) {
             const opt = document.createElement("option");
             opt.value = a;
@@ -4412,6 +4415,7 @@ let lastZoomedArea = null;
 
         boulders.forEach(b => {
           if (b.lat === null || b.lon === null) return;
+          if (regionVal !== "ALL" && getSuperRegionForArea(b.area) !== regionVal) return;
           if (areaVal !== "ALL" && b.area !== areaVal) return;
           if (sectorVal !== "ALL" && b.sector !== sectorVal) return;
           if (!areaGroups.has(b.area)) areaGroups.set(b.area, { area: b.area, pts: [], maxLat: -90, latSum: 0, lonSum: 0 });
@@ -5208,6 +5212,7 @@ let lastZoomedArea = null;
 
       function render(resetLimit = true) {
         if (resetLimit) displayedCardsLimit = 25;
+        const regionVal = regionSelect ? regionSelect.value : "ALL";
         const areaVal = areaSelect.value;
         const sectorVal = sectorSelect.value;
         const gradeVal = gradeFilterEl.value;
@@ -5398,11 +5403,13 @@ let lastZoomedArea = null;
       areaSelect.addEventListener("change", () => { render(); fitVisibleMarkers(); });
       sectorSelect.addEventListener("change", () => { render(); fitVisibleMarkers(); });
       gradeFilterEl.addEventListener("change", () => render());
+      regionSelect?.addEventListener("change", () => { areaSelect.value = "ALL"; sectorSelect.value = "ALL"; populateDropdowns(); render(); fitVisibleMarkers(); });
       searchFilterEl.addEventListener("input", () => render());
       showParkingEl.addEventListener("change", () => render());
       document.getElementById("fitBtn").addEventListener("click", fitVisibleMarkers);
 
       document.getElementById("resetBtn").addEventListener("click", () => {
+        if (regionSelect) regionSelect.value = "ALL";
         areaSelect.value = "ALL";
         sectorSelect.value = "ALL";
         gradeFilterEl.value = "ALL";

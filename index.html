@@ -5211,6 +5211,7 @@ let lastZoomedArea = null;
       })();
 
       function render(resetLimit = true) {
+        const regionVal = regionSelect ? regionSelect.value : "ALL";
         if (resetLimit) displayedCardsLimit = 25;
         const regionVal = regionSelect ? regionSelect.value : "ALL";
         const areaVal = areaSelect.value;
